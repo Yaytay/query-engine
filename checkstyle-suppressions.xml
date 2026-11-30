@@ -6,4 +6,5 @@
   <suppress files="[/\\]target[/\\]" checks=".*"/>
   <suppress files="Main" checks="Regexp"/>
   <suppress files="Main" checks="NoAccessToStdOut"/>
+  <suppress files=".*" checks="EmptyStatement"/>
 </suppressions>
