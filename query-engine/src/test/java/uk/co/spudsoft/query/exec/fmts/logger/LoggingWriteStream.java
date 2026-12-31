@@ -29,7 +29,7 @@ import org.slf4j.LoggerFactory;
  * @param <T> Type of object passed in to the WriteStream.
  */
 public class LoggingWriteStream<T> implements WriteStream<T> {
-  
+
   private static final Logger logger = LoggerFactory.getLogger(LoggingWriteStream.class);
 
   private Handler<Throwable> exceptionHandler;
@@ -39,7 +39,7 @@ public class LoggingWriteStream<T> implements WriteStream<T> {
   public LoggingWriteStream(Handler<Long> endHandler) {
     this.endHandler = endHandler;
   }
-    
+
   @Override
   public WriteStream<T> exceptionHandler(Handler<Throwable> handler) {
     this.exceptionHandler = handler;
@@ -56,7 +56,7 @@ public class LoggingWriteStream<T> implements WriteStream<T> {
   public long getCount() {
     return count.get();
   }
-  
+
   @Override
   public Future<Void> end() {
     if (endHandler != null) {
@@ -77,8 +77,8 @@ public class LoggingWriteStream<T> implements WriteStream<T> {
 
   @Override
   public WriteStream<T> drainHandler(Handler<Void> handler) {
-    throw new UnsupportedOperationException("Not supported yet.");
+    return this;
   }
 
-  
+
 }
