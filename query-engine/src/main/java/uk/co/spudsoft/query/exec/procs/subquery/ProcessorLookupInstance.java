@@ -125,10 +125,18 @@ public class ProcessorLookupInstance extends AbstractProcessor {
       }
     }
 
+    try {
+      includedFields.forEach(column -> requireColumn(input.getTypes(), "parent", column));
+    } catch (IllegalArgumentException ex) {
+      return Future.failedFuture(ex);
+    }
     return executor.initializePipeline(childContext, childPipeline)
             .compose(v -> {
+              ReadStreamWithTypes lookup = fieldDefnStreamCapture.getReadStream();
+              requireColumn(lookup.getTypes(), "map", definition.getLookupKeyField());
+              requireColumn(lookup.getTypes(), "map", definition.getLookupValueField());
               return ReadStreamToList.map(pipelineContext
-                      , fieldDefnStreamCapture.getReadStream().getStream()
+                      , lookup.getStream()
                       , row -> {
                         if (row.isEmpty()) {
                           return null;

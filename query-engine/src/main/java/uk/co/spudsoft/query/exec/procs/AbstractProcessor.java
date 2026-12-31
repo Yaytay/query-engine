@@ -22,6 +22,7 @@ import org.slf4j.Logger;
 import uk.co.spudsoft.query.defn.SourcePipeline;
 import uk.co.spudsoft.query.exec.Auditor;
 import uk.co.spudsoft.query.exec.ProcessorInstance;
+import uk.co.spudsoft.query.exec.Types;
 import uk.co.spudsoft.query.exec.context.PipelineContext;
 import uk.co.spudsoft.query.logging.Log;
 
@@ -91,6 +92,19 @@ public abstract class AbstractProcessor implements ProcessorInstance {
   @Override
   public String getName() {
     return name;
+  }
+
+  /**
+   * Check a column against the stream's schema before processing any rows.
+   * @param types The columns supplied by the stream.
+   * @param stream The stream's role in this processor.
+   * @param column The required column key.
+   * @throws IllegalArgumentException if the column is missing.
+   */
+  protected void requireColumn(Types types, String stream, String column) {
+    if (!types.keySet().contains(column)) {
+      throw new IllegalArgumentException("Column '" + column + "' not found in " + stream + " for processor " + name);
+    }
   }
   
 }

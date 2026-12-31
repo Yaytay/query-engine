@@ -85,17 +85,18 @@ import uk.co.spudsoft.query.exec.context.PipelineContext;
 
     return initializeChildStream(executor, pipeline, "input", definition.getInput())
             .compose(rswt -> {
-              if (Strings.isNullOrEmpty(definition.getChildValueColumn())) {
+              String childValueColumn = definition.getChildValueColumn();
+              if (Strings.isNullOrEmpty(childValueColumn)) {
                 childTypes = rswt.getTypes();
                 childTypes.forEach(cd -> {
                   if (!childIdColumns.contains(cd.name())) {
                     types.putIfAbsent(cd.name(), DataType.String);
                   }
                 });
-              } else if (Strings.isNullOrEmpty(definition.getParentValueColumn())) {
-                types.putIfAbsent(definition.getChildValueColumn(), DataType.String);
               } else {
-                types.putIfAbsent(definition.getParentValueColumn(), DataType.String);
+                requireColumn(rswt.getTypes(), "input", childValueColumn);
+                String parentValueColumn = definition.getParentValueColumn();
+                types.putIfAbsent(Strings.isNullOrEmpty(parentValueColumn) ? childValueColumn : parentValueColumn, DataType.String);
               }
               return Future.succeededFuture(rswt.getStream());
             });
