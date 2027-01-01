@@ -11,7 +11,6 @@ on:
 
 permissions:
   contents: read
-  packages: write # delete-package-versions removes old container versions
 
 jobs:
   build:
@@ -61,6 +60,38 @@ jobs:
         fail_ci_if_error: false
         verbose: true
 
+    - name: Upload site reports on success
+      uses: actions/upload-artifact@v7
+      if: success()
+      with:
+        name: reports
+        retention-days: 10
+        path: |
+          query-engine/target/site
+          query-engine-design-mode/target/site
+
+    - name: Upload site reports on failure
+      uses: actions/upload-artifact@v7
+      if: failure()
+      with:
+        name: reports
+        retention-days: 2
+        path: |
+          query-engine/target/site
+          query-engine-design-mode/target/site
+
+    - name: Clean up settings.xml
+      run: |
+        rm "${HOME}/.m2/settings.xml"
+
+  cleanup-packages:
+    if: github.event_name == 'push'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      packages: write
+
+    steps:
     - name: Tidy up old query-engine package versions
       uses: actions/delete-package-versions@v5
       continue-on-error: true
@@ -87,28 +118,4 @@ jobs:
         registry: ghcr.io
         username: ${{ github.actor }}
         password: ${{ secrets.GITHUB_TOKEN }}
-
-    - name: Upload site reports on success
-      uses: actions/upload-artifact@v7
-      if: success()
-      with:
-        name: reports
-        retention-days: 10
-        path: |
-          query-engine/target/site
-          query-engine-design-mode/target/site
-
-    - name: Upload site reports on failure
-      uses: actions/upload-artifact@v7
-      if: failure()
-      with:
-        name: reports
-        retention-days: 2
-        path: |
-          query-engine/target/site
-          query-engine-design-mode/target/site
-
-    - name: Clean up settings.xml
-      run: |
-        rm "${HOME}/.m2/settings.xml"
 
