@@ -36,7 +36,9 @@ import uk.co.spudsoft.query.exec.Auditor;
 import uk.co.spudsoft.query.exec.PipelineExecutor;
 import uk.co.spudsoft.query.exec.PipelineInstance;
 import uk.co.spudsoft.query.exec.DataRow;
+import uk.co.spudsoft.query.exec.ReadStreamWithTypes;
 import uk.co.spudsoft.query.exec.SourceInstance;
+import uk.co.spudsoft.query.exec.Types;
 import uk.co.spudsoft.query.exec.context.PipelineContext;
 import uk.co.spudsoft.query.exec.fmts.FormatCaptureInstance;
 import uk.co.spudsoft.query.exec.fmts.ReadStreamToList;
@@ -121,14 +123,25 @@ public class ProcessorDynamicFieldInstance extends AbstractJoiningProcessor {
 
     return executor.initializePipeline(childContext, childPipeline)
             .compose(v -> {
+              ReadStreamWithTypes defns = fieldDefnStreamCapture.getReadStream();
+              requireColumn(defns.getTypes(), "fieldDefns", definition.getFieldIdColumn());
+              requireColumn(defns.getTypes(), "fieldDefns", definition.getFieldNameColumn());
+              requireColumn(defns.getTypes(), "fieldDefns", definition.getFieldTypeColumn());
+              if (fieldValueColumnNames.isEmpty()) {
+                requireColumn(defns.getTypes(), "fieldDefns", definition.getFieldColumnColumn());
+              }
               return ReadStreamToList.map(pipelineContext
-                      , fieldDefnStreamCapture.getReadStream().getStream()
+                      , defns.getStream()
                       , row -> {
                         return rowToFieldDefn(definition, row);
                       });
             })
             .compose(collated -> {
               fields = ImmutableCollectionTools.copy(collated);
+              return initializeChildStream(executor, pipeline, "fieldValues", definition.getFieldValues());
+            })
+            .map(values -> {
+              validateValueColumns(values.getTypes());
               for (FieldDefn field : fields) {
                 types.putIfAbsent(field.key, field.name, field.type);
               }
@@ -136,8 +149,21 @@ public class ProcessorDynamicFieldInstance extends AbstractJoiningProcessor {
                 logger.trace().log("Defined dynamic fields: {}", Json.encode(fields));
                 logger.debug().log("Dynamic field types: {}", types);
               }
-              return initializeChildStream(executor, pipeline, "fieldValues", definition.getFieldValues()).map(rswt -> rswt.getStream());
+              return values.getStream();
             });
+  }
+
+  private void validateValueColumns(Types valueTypes) {
+    requireColumn(valueTypes, "fieldValues", definition.getValuesFieldIdColumn());
+    boolean hasFallback = !Collections.disjoint(fieldValueColumnNames, valueTypes.keySet());
+    for (FieldDefn field : fields) {
+      if (!Strings.isNullOrEmpty(field.column)) {
+        requireColumn(valueTypes, "fieldValues", field.column);
+      } else if (!hasFallback) {
+        throw new IllegalArgumentException("No value column for field '" + field.name + "' in fieldValues for processor " + name
+                + " (tried " + fieldValueColumnNames + ")");
+      }
+    }
   }
 
   FieldDefn rowToFieldDefn(ProcessorDynamicField definition, DataRow row) {

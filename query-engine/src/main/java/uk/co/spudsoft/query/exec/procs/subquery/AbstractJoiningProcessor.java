@@ -106,7 +106,11 @@ public abstract class AbstractJoiningProcessor extends AbstractProcessor {
             , sinkInstance
     );
     return executor.initializePipeline(childContext, childPipeline)
-            .map(v -> sinkInstance.getReadStream());
+            .map(v -> {
+              ReadStreamWithTypes child = sinkInstance.getReadStream();
+              childIdColumns.forEach(column -> requireColumn(child.getTypes(), fieldName, column));
+              return child;
+            });
   }
 
   /**
@@ -180,6 +184,11 @@ public abstract class AbstractJoiningProcessor extends AbstractProcessor {
       return Future.failedFuture(new IllegalArgumentException("Incompatible parent ID columns (" + parentIdColumns.size() + ") and child ID columns (" + childIdColumns.size() + ")"));
     }
     this.types = input.getTypes();
+    try {
+      parentIdColumns.forEach(column -> requireColumn(types, "parent", column));
+    } catch (IllegalArgumentException ex) {
+      return Future.failedFuture(ex);
+    }
     return initializeChild(executor, pipeline, parentSource, processorIndex)
             .compose(childStream -> {
               this.stream = new MergeStream<>(
